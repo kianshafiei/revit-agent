@@ -68,7 +68,7 @@ namespace RevitAgent
         public AgentForm(UIDocument uidoc)
         {
             _uidoc = uidoc;
-            Text = "Design agent: Approved Documents K, M1, O";
+            Text = "Design agent: building regulations (England, Iran)";
             Width = 1100; Height = 760; StartPosition = FormStartPosition.CenterScreen; TopMost = true;
             Controls.Add(_log); Controls.Add(_go); Controls.Add(_q); Controls.Add(_status);
             _status.Text = Service.IsUp() ? $"Guidance service: {Service.BaseUrl}" : $"Guidance service NOT running at {Service.BaseUrl} (start run_service.bat)";

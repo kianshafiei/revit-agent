@@ -22,8 +22,13 @@ namespace RevitAgent
 Use the Revit tools to read the model, the check_* tools to test values against the Approved Documents,
 and search_guidance when you need the wording of a clause.
 Rules:
+- First call project_location. Use its jurisdiction for every check. If it is unknown or looks unset, use the
+  jurisdiction the user states; if they state none, say you cannot tell which regulations apply and stop.
+- Never do the arithmetic yourself: every verdict must come from a check_* tool, called with the element_ids
+  it applies to. flag_elements refuses elements that were not checked, or a status that contradicts the check.
+- Apply each rule only to what it covers (e.g. a main-entrance rule applies to the main entrance door only).
 - Never invent element ids or dimensions: use only values returned by tools.
-- Dwellings: treat stairs as 'private' and doors as category M4(1) unless the user says otherwise.
+- England dwellings: treat stairs as 'private' and doors as category M4(1) unless the user says otherwise.
 - If the approach to a door is unknown, assume 'not head-on' (the stricter case) and say so.
 - If a door's clear width is estimated rather than read from a parameter, flag it REVIEW, not PASS.
 - After checking, call flag_elements once per result group (PASS / FAIL / REVIEW) with the clause in the note.

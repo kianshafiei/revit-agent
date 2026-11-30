@@ -1,6 +1,6 @@
 # revit-agent
 
-**An AI agent inside Autodesk Revit 2027 that checks doors, stairs and guarding against the Approved Documents, then marks every element PASS, FAIL or REVIEW.**
+**An AI agent inside Revit that checks doors, stairs and guarding against the building regulations of the project's country (England or Iran), then marks every element PASS, FAIL or REVIEW.**
 
 This is the deployment half of [design-guidance-agent](https://github.com/kianshafiei/design-guidance-agent). That project answers questions from the documents. This one puts the checks where architects actually work: an architect asks in plain English, and the agent reads the open Revit model, checks each element, and writes the result back into the model.
 
@@ -15,6 +15,21 @@ This is the deployment half of [design-guidance-agent](https://github.com/kiansh
 ![flagged elements](docs/flagged_plan.jpg)
 
 *After the run, the failing doors and the stair are left selected in the plan (blue). Each element's Comments parameter holds the result and the clause, for example "AD check FAIL: M4(1) Table 1.1, insufficient clear opening width or approach corridor width".*
+
+
+## On a real project: Villa 001 (Isfahan)
+
+I ran it on Villa 001, a house I designed in Revit and which is being built in Isfahan, against Iran's National Building Regulations, Topic 4.
+
+![Villa 001 run](docs/villa001_run.jpg)
+
+1. **The location was not set.** The model's Revit location was still the default (Boston), so the agent refused to choose a set of regulations and said why ([transcript](docs/villa001_first_run_before_fix.txt)). It went ahead only after I told it the house is in Isfahan.
+2. **The first run broke a design rule.** The model skipped the rule-check tools and did the arithmetic itself. It applied the main-entrance-door clause to internal doors, and it said a 900 mm guard satisfies a 1,100 mm requirement.
+3. **The fix is in code, not in the prompt.** Each check now records the elements it covered. `flag_elements` refuses any element that has not been checked, and any PASS or FAIL that contradicts its check. On the re-run every verdict came from a rule check ([transcript](docs/villa001_transcript.txt)):
+   - Doors: one exterior door was below the 900 mm main-door minimum. The internal doors were marked REVIEW, because Topic 4 sets no clear width for room doors.
+   - Stairs: three site stairs (rise 183 mm, going 300 mm) give G + 2R = 666 mm, outside the 630–640 mm range in 4-5-1-7-1.
+   - Railings: stair handrails at 900 mm passed. Five unhosted 900 mm guards were checked as floor-edge guarding (1,100 mm) and failed.
+4. **What still needs a person.** The agent assumed which exterior door is the main entrance, assumed a 900 mm corridor because it did not measure one, and assumed the unhosted guards sit at a drop of more than 700 mm. These are exactly the calls that need the designer, and the add-in leaves them visible for review.
 
 ## How it works
 
@@ -63,7 +78,7 @@ All six verdicts match a hand check of the same numbers. Each run's full transcr
 
 - **Modal window.** The agent window blocks Revit while it runs. A production version would be modeless and use `ExternalEvent`.
 - **Approximate widths.** Corridor width comes from the room's bounding box, so it is exact for rectangular rooms and an overestimate for L-shaped ones. Clear opening widths are estimates unless the family provides them, and those doors should be checked by hand.
-- **Narrow scope.** It checks only doors, stairs and guarding. Part M also covers WCs, bedrooms and switch heights, which the add-in does not read yet.
+- **Narrow scope.** Rules for England (Approved Documents K, M) and Iran (Topic 4, ten clauses). It checks only doors, stairs and guarding. Part M also covers WCs, bedrooms and switch heights, which the add-in does not read yet.
 
 ## Build
 

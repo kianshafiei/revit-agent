@@ -1,0 +1,51 @@
+Q: The Revit location is not set: this house is in Isfahan, Iran. Check every door, stair and railing against the regulations that apply there.
+→ list_doors({})
+   ← {"doors":[{"id":1602172,"mark":"100","level":"Ground","type":"M_Door-Exterior-Single-Two_Lite: 900 x 2400mm","leaf_width_mm":900,"clear_width_mm":850,"clear_wid…
+→ list_stairs({})
+   ← {"stairs":[{"id":1615178,"level":"Earth","type":"M_Stair-Metal-Plate Stringer","riser_height_mm":183,"tread_depth_mm":300,"risers":6},{"id":1616299,"level":"Ear…
+→ list_railings({})
+   ← {"railings":[{"id":1615679,"type":"Handrail - Rectangular","top_rail_height_mm":900,"hosted_on":"stair"},{"id":1615683,"type":"Handrail - Rectangular","top_rail…
+→ search_guidance({"document":"IR4","query":"door"})
+   ← {"results":[{"id":"IR4:4-5-1-5-1","ref":"Iran National Building Regulations, Topic 4, 4-5-1-5-1 (p.45)","section":"Mabhas 4 \u2013 Main entrance doors","text":"…
+→ search_guidance({"query":"stair","document":"IR4"})
+   ← {"results":[{"id":"IR4:4-5-1-7-1","ref":"Iran National Building Regulations, Topic 4, 4-5-1-7-1 (p.48)","section":"Mabhas 4 \u2013 Stairs","text":"In a building…
+→ search_guidance({"query":"railing","document":"IR4"})
+   ← {"results":[{"id":"IR4:4-5-1-11-1","ref":"Iran National Building Regulations, Topic 4, 4-5-1-11-1 (p.50)","section":"Mabhas 4 \u2013 Guarding","text":"Where the…
+→ check_door({"corridor_width_mm":900,"category":"M4(1)","door_role":"main_entrance","jurisdiction":"iran","element_ids":[1602172],"a…)
+   ← {"compliant":false,"failures":["main entrance door 850 mm clear is below the 900 mm minimum"],"notes":[],"jurisdiction":"iran","sources":["IR4:4-7-1-1-6","IR4:4…
+→ check_door({"clear_width_mm":1160,"jurisdiction":"iran","category":"M4(1)","element_ids":[1614758],"corridor_width_mm":900,"approac…)
+   ← {"compliant":true,"failures":[],"notes":["Mabhas 4 sets no clear width for internal room doors; only the corridor was checked."],"jurisdiction":"iran","sources"…
+→ check_door({"approach":"not head-on","corridor_width_mm":900,"element_ids":[1716800,1716901,1718430,1720882],"door_role":"internal"…)
+   ← {"compliant":true,"failures":[],"notes":["Mabhas 4 sets no clear width for internal room doors; only the corridor was checked."],"jurisdiction":"iran","sources"…
+→ check_stair({"stair_type":"private","element_ids":[1615178,1616299,1809135],"going_mm":300,"jurisdiction":"iran","rise_mm":183})
+   ← {"compliant":false,"failures":["G \u002B 2R = 666 mm is outside 630-640 mm"],"jurisdiction":"iran","values":{"rise_mm":183.0,"going_mm":300.0,"two_r_plus_g_mm":…
+→ check_guarding({"location":"dwelling_stair_landing","jurisdiction":"iran","height_mm":900,"element_ids":[1615679,1615683,1616304,161630…)
+   ← {"compliant":true,"failures":[],"required_mm":900,"jurisdiction":"iran","applies_to":"above a step nosing","notes":["Guarding is required where the drop exceeds…
+→ check_guarding({"jurisdiction":"iran","location":"dwelling_balcony_roof_edge","height_mm":900,"element_ids":[1842057,1842305,1843696,18…)
+   ← {"compliant":false,"failures":["guarding 900 mm is below the 1100 mm minimum"],"required_mm":1100,"jurisdiction":"iran","applies_to":"above a floor, balcony or …
+→ flag_elements({"note":"FAIL: Main entrance door clear width 850 mm \u003C 900 mm min (IR4:4-5-1-5-1)","status":"FAIL","element_ids":[1…)
+   ← {"flagged":1,"status":"FAIL","refused":[]}
+→ flag_elements({"status":"REVIEW","note":"REVIEW: Internal door clear widths estimated (IR4:4-7-1-1-6)","element_ids":[1614758,1716800,…)
+   ← {"flagged":5,"status":"REVIEW","refused":[]}
+→ flag_elements({"status":"FAIL","note":"FAIL: Stair proportion G \u002B 2R = 666 mm outside 630-640 mm rule (IR4:4-5-1-7-1)","element_i…)
+   ← {"flagged":3,"status":"FAIL","refused":[]}
+→ flag_elements({"note":"PASS: Stair/landing handrail height 900 mm \u003E= 900 mm min (IR4:4-9-9-1-1)","element_ids":[1615679,1615683,1…)
+   ← {"flagged":6,"status":"PASS","refused":[]}
+→ flag_elements({"note":"FAIL: Balcony/floor guarding height 900 mm \u003C 1100 mm min (IR4:4-9-9-1-1)","status":"FAIL","element_ids":[1…)
+   ← {"flagged":5,"status":"FAIL","refused":[]}
+→ final_answer({"citations":["IR4:4-5-1-5-1","IR4:4-5-1-7-1","IR4:4-9-9-1-1"],"answer":"Checked all doors, stairs and railings in the I…)
+
+ANSWER: Checked all doors, stairs and railings in the Isfahan (Iran) model against Mabhas 4 (Iran National Building Regulations Topic 4):
+
+1. **Doors**:
+   - Main entrance door (ID 1602172) **FAILED**: Clear width is 850 mm, which is below the 0.90 m (900 mm) minimum requirement (IR4:4-5-1-5-1).
+   - Internal doors (IDs 1614758, 1716800, 1716901, 1718430, 1720882) marked for **REVIEW** because their clear widths are estimated from leaf widths.
+
+2. **Stairs**:
+   - All three stairs (IDs 1615178, 1616299, 1809135) **FAILED** the proportion rule: Going (300 mm) + 2 × Rise (2 × 183 mm) = 666 mm, which exceeds the required 630 mm – 640 mm range specified in IR4:4-5-1-7-1 (although their tread depth of 300 mm satisfies the 280 mm minimum).
+
+3. **Railings & Guarding**:
+   - Stair-hosted handrails (IDs 1615679, 1615683, 1616304, 1616308, 1809140, 1809144) **PASSED**: Top rail height is 900 mm above the stair nosing, meeting the 0.90 m minimum (IR4:4-9-9-1-1).
+   - Unhosted guards/parapets (IDs 1842057, 1842305, 1843696, 1843991, 1844061) **FAILED**: Height is 900 mm at floor/roof edges, which is below the 1.10 m minimum required for guarding at general floor/roof drops (IR4:4-9-9-1-1).
+Sources: IR4:4-5-1-5-1, IR4:4-5-1-7-1, IR4:4-9-9-1-1
+[5 model turns]

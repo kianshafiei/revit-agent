@@ -20,6 +20,8 @@ namespace RevitAgent
         public double ClearWidthAllowanceMm = 50;   // leaf width minus stop/lining, used only when no clear-width parameter exists
         public readonly List<string> Log = new List<string>();
         public readonly HashSet<string> SeenSources = new HashSet<string>();
+        // element id -> (compliant, sources) from the rule checks run in this conversation
+        readonly Dictionary<long, (bool ok, string src)> _checked = new Dictionary<long, (bool, string)>();
 
         public RevitTools(UIDocument uidoc) { _uidoc = uidoc; }
 
@@ -39,28 +41,33 @@ namespace RevitAgent
                 if (required.Length > 0) parameters["required"] = new JsonArray(required.Select(r => (JsonNode)r).ToArray());
                 return new JsonObject { ["name"] = name, ["description"] = desc, ["parameters"] = parameters };
             }
-            var ids = new JsonObject { ["type"] = "array", ["items"] = new JsonObject { ["type"] = "integer" } };
+            JsonObject Ids() => new JsonObject { ["type"] = "array", ["items"] = new JsonObject { ["type"] = "integer" } };
+            JsonObject Jur() => S("string", "england or iran: the jurisdiction from project_location, or as the user states");
             return new JsonArray(
+                Tool("project_location", "Where the project is: Revit site location, latitude/longitude and project address, and the jurisdiction whose rules apply (england, iran or unknown).", Obj()),
                 Tool("list_doors", "List doors in the open Revit model with id, mark, level, type, leaf width and clear opening width (mm), and the rooms either side.",
                     Obj(("level", S("string", "Optional level name filter")))),
                 Tool("list_stairs", "List stairs with id, level, actual riser height and tread depth (mm) and number of risers.", Obj()),
                 Tool("list_railings", "List railings with id, type, top rail height (mm) and whether they are hosted on a stair.", Obj()),
                 Tool("room_width", "Approximate clear width (mm) of a room such as a corridor or hall, from the short side of its plan bounding box.",
                     Obj(("room_name", S("string"))), "room_name"),
-                Tool("search_guidance", "Search the Approved Documents (K, M1, O). Returns paragraph ids and text.",
-                    Obj(("query", S("string")), ("document", S("string", "K, M1 or O"))), "query"),
-                Tool("check_door", "Check a doorway clear width against the corridor width it opens from (Approved Document M Vol 1).",
+                Tool("search_guidance", "Search the loaded regulations: Approved Documents K, M1, O (England) and IR4 (Iran Topic 4). Returns paragraph ids and text.",
+                    Obj(("query", S("string")), ("document", S("string", "K, M1, O or IR4"))), "query"),
+                Tool("check_door", "Check doorways against the rules of the jurisdiction. Pass the element_ids the values belong to; elements can only be flagged after they have been checked.",
                     Obj(("category", S("string", "M4(1) or M4(2)")), ("clear_width_mm", S("number")),
-                        ("corridor_width_mm", S("number")), ("approach", S("string", "head-on or not head-on"))),
-                    "category", "clear_width_mm", "corridor_width_mm", "approach"),
-                Tool("check_stair", "Check stair rise and going against Approved Document K.",
-                    Obj(("stair_type", S("string", "private, utility or general_access")), ("rise_mm", S("number")), ("going_mm", S("number"))),
-                    "stair_type", "rise_mm", "going_mm"),
-                Tool("check_guarding", "Check a guarding height against Approved Document K.",
-                    Obj(("location", S("string", "Location key, e.g. dwelling_stair_landing or dwelling_balcony_roof_edge")), ("height_mm", S("number"))),
-                    "location", "height_mm"),
+                        ("corridor_width_mm", S("number")), ("approach", S("string", "head-on or not head-on")),
+                        ("jurisdiction", Jur()), ("door_role", S("string", "internal or main_entrance")), ("element_ids", Ids())),
+                    "category", "clear_width_mm", "corridor_width_mm", "approach", "jurisdiction"),
+                Tool("check_stair", "Check stair rise and going against the rules of the jurisdiction. Pass the element_ids the values belong to.",
+                    Obj(("stair_type", S("string", "private, utility or general_access")), ("rise_mm", S("number")), ("going_mm", S("number")),
+                        ("jurisdiction", Jur()), ("element_ids", Ids())),
+                    "stair_type", "rise_mm", "going_mm", "jurisdiction"),
+                Tool("check_guarding", "Check a guarding height against the rules of the jurisdiction. Pass the element_ids the values belong to.",
+                    Obj(("location", S("string", "Location key, e.g. dwelling_stair_landing or dwelling_balcony_roof_edge")), ("height_mm", S("number")),
+                        ("jurisdiction", Jur()), ("element_ids", Ids())),
+                    "location", "height_mm", "jurisdiction"),
                 Tool("flag_elements", "Write a check result into the Comments of elements and select them in Revit. Use after checks, once per result group.",
-                    Obj(("element_ids", ids), ("status", S("string", "PASS, FAIL or REVIEW")), ("note", S("string", "Short reason with the clause reference"))),
+                    Obj(("element_ids", Ids()), ("status", S("string", "PASS, FAIL or REVIEW")), ("note", S("string", "Short reason with the clause reference"))),
                     "element_ids", "status", "note"),
                 Tool("final_answer", "Finish with a short summary for the architect.",
                     Obj(("answer", S("string")),
@@ -73,6 +80,7 @@ namespace RevitAgent
         {
             switch (name)
             {
+                case "project_location": return ProjectLocation();
                 case "list_doors": return ListDoors(args.Str("level"));
                 case "list_stairs": return ListStairs();
                 case "list_railings": return ListRailings();
@@ -88,8 +96,16 @@ namespace RevitAgent
                 case "check_stair":
                 case "check_guarding":
                     {
-                        var r = Service.Post("/check/" + name.Substring(6), args?.DeepClone() ?? new JsonObject());
+                        var body = (args?.DeepClone() as JsonObject) ?? new JsonObject();
+                        var forIds = body.Ids("element_ids");
+                        body.Remove("element_ids");
+                        var r = Service.Post("/check/" + name.Substring(6), body);
                         if (r["sources"] is JsonArray src) foreach (var s in src) SeenSources.Add(s?.ToString() ?? "");
+                        if (r["compliant"] is JsonValue cv && cv.TryGetValue<bool>(out var ok))
+                        {
+                            var srcs = string.Join(", ", (r["sources"] as JsonArray)?.Select(x => x?.ToString()) ?? Array.Empty<string>());
+                            foreach (var id in forIds) _checked[id] = (ok, srcs);
+                        }
                         return r;
                     }
                 case "flag_elements": return Flag(args.Ids("element_ids"), args.Str("status", "REVIEW"), args.Str("note"));
@@ -142,6 +158,29 @@ namespace RevitAgent
             }
             Log.Add($"list_doors -> {arr.Count}");
             return new JsonObject { ["doors"] = arr, ["count"] = arr.Count };
+        }
+
+        JsonNode ProjectLocation()
+        {
+            var site = Doc.SiteLocation;
+            double lat = site.Latitude * 180 / Math.PI, lon = site.Longitude * 180 / Math.PI;
+            string address = Doc.ProjectInformation?.Address ?? "";
+            string place = site.PlaceName ?? "";
+            string jur = "unknown";
+            if (lat > 25 && lat < 40 && lon > 44 && lon < 63.5) jur = "iran";
+            else if (lat > 49.8 && lat < 56 && lon > -6 && lon < 2) jur = "england";
+            string text = (place + " " + address).ToLowerInvariant();
+            if (text.Contains("iran") || text.Contains("isfahan") || text.Contains("tehran")) jur = "iran";
+            else if (text.Contains("england") || text.Contains("london")) jur = "england";
+            bool looksDefault = place.IndexOf("Boston", StringComparison.OrdinalIgnoreCase) >= 0 && string.IsNullOrWhiteSpace(address);
+            Log.Add($"project_location -> {jur}");
+            return new JsonObject
+            {
+                ["place_name"] = place, ["latitude"] = Math.Round(lat, 4), ["longitude"] = Math.Round(lon, 4),
+                ["project_address"] = address, ["jurisdiction"] = jur,
+                ["note"] = looksDefault ? "Revit's default location (Boston) appears unchanged, so the location is probably not set; ask the user or use what they stated."
+                                        : (jur == "unknown" ? "No rules are loaded for this location; do not check, tell the user." : "")
+            };
         }
 
         JsonNode ListStairs()
@@ -205,8 +244,20 @@ namespace RevitAgent
         {
             note = System.Text.RegularExpressions.Regex.Replace(note ?? "", @"^\s*(PASS|FAIL|REVIEW)\s*[:\-–]\s*", "",
                 System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-            var good = ids.Select(i => new ElementId(i)).Where(i => Doc.GetElement(i) != null).ToList();
-            if (good.Count == 0) return new JsonObject { ["error"] = "no valid element ids" };
+            var refused = new JsonArray();
+            var allowed = new List<long>();
+            foreach (var id in ids)
+            {
+                if (!_checked.TryGetValue(id, out var c))
+                    refused.Add($"{id}: not checked yet; call a check_* tool with this element id first");
+                else if (status == "PASS" && !c.ok)
+                    refused.Add($"{id}: the rule check returned non-compliant, so it cannot be marked PASS");
+                else if (status == "FAIL" && c.ok)
+                    refused.Add($"{id}: the rule check returned compliant, so it cannot be marked FAIL");
+                else allowed.Add(id);
+            }
+            var good = allowed.Select(i => new ElementId(i)).Where(i => Doc.GetElement(i) != null).ToList();
+            if (good.Count == 0) return new JsonObject { ["error"] = "nothing flagged", ["refused"] = refused };
             using (var t = new Transaction(Doc, "Design agent: " + status))
             {
                 t.Start();
@@ -221,7 +272,7 @@ namespace RevitAgent
                 _uidoc.Selection.SetElementIds(sel.Distinct().ToList());
             }
             Log.Add($"flag {status} -> {good.Count}");
-            return new JsonObject { ["flagged"] = good.Count, ["status"] = status };
+            return new JsonObject { ["flagged"] = good.Count, ["status"] = status, ["refused"] = refused };
         }
     }
 }
