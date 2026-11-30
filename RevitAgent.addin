@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RevitAddIns>
+  <AddIn Type="Application">
+    <Name>Design Agent</Name>
+    <Assembly>RevitAgent\RevitAgent.dll</Assembly>
+    <AddInId>6f1c2a5e-7b0d-4e8a-9c41-2d3b5a7e9f10</AddInId>
+    <FullClassName>RevitAgent.App</FullClassName>
+    <VendorId>KSHA</VendorId>
+    <VendorDescription>Kian Shafiei</VendorDescription>
+  </AddIn>
+</RevitAddIns>
