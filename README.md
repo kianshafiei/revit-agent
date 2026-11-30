@@ -4,6 +4,10 @@
 
 This is the deployment half of [design-guidance-agent](https://github.com/kianshafiei/design-guidance-agent). That project answers questions from the documents. This one puts the checks where architects actually work: an architect asks in plain English, and the agent reads the open Revit model, checks each element, and writes the result back into the model.
 
+![render](docs/render.jpg)
+
+*AI render (ChatGPT) of the test house, drawn from the real Revit model and the agent's actual results. The screenshots below are the real thing.*
+
 ![agent run](docs/agent_run.jpg)
 
 *One run on the demo house: 8 model turns, 17 tool calls. Doors D01–D03 fail and D04 passes; the stair fails on rise and pitch; both railings pass.*
