@@ -102,6 +102,15 @@ namespace RevitAgent
                     Write("Transcript saved: " + log);
                 }
                 catch { }
+                try
+                {
+                    var scene = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads",
+                        $"revit_agent_scene_{DateTime.Now:yyyyMMdd_HHmmss}.json");
+                    var json = SceneExport.Build(_uidoc.Document);
+                    System.IO.File.WriteAllText(scene, json.ToJsonString());
+                    Write($"3D results saved for the web viewer: {scene} ({json["triangles"]} triangles)");
+                }
+                catch (Exception e) { Write("3D export failed: " + e.Message); }
                 Write(new string('-', 60));
             }
             catch (Exception e) { Write("ERROR: " + e.Message); }
