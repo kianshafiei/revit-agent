@@ -8,6 +8,8 @@ This is the deployment half of [design-guidance-agent](https://github.com/kiansh
 
 [![demo video](docs/demo_poster.jpg)](https://kianshafiei.github.io/#p00)
 
+**3D results viewer (Three.js):** after each run the add-in exports the model's walls, doors, stairs and railings as triangle meshes with each element's verdict ([`SceneExport.cs`](src/SceneExport.cs)); [the web viewer](https://kianshafiei.github.io/viewer/) colours them and shows the clause behind each one.
+
 ![render](docs/render.jpg)
 
 *AI render (ChatGPT) of the test house, drawn from the real Revit model and the agent's actual results. The screenshots below are the real thing.*
